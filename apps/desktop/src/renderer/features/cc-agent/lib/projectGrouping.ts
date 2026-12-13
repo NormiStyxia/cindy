@@ -42,6 +42,7 @@ export interface ProjectNode {
   sessions: Session[];
   searchableExtraSessionIds?: readonly string[];
   latestActivityAt: string;
+  archivedActivityAt?: string;
   isPersistentLocal?: boolean;
   isPersistentRemote?: boolean;
   persistentKnownAgentKinds?: readonly string[];
@@ -521,6 +522,21 @@ export function groupSessions(
     }
   }
 
+  const archivedActivity = new Map<string, string>();
+  for (const member of options.projectAliasMembers ?? []) {
+    if (member.status !== 'archived' || isOrcaWorkerSession(member) ||
+        (member.workspaceKind === 'dialogue' && !member.companion?.taskProjectDir)) continue;
+    const dir = normalizeWorkingDir(sessionTaskProjectDirectory(member));
+    if (!dir) continue;
+    const key = member.deviceLinkDeviceId
+      ? remoteIdentity(member.deviceLinkDeviceId, dir).projectKey
+      : projectIdentityKey(member.remoteHostId ? 'remote' : 'local', dir, member.remoteHostId ?? null);
+    const comparison = projectKeyComparisonKey(key, localPlatform) ?? key;
+    if (sortTimeMs(member) > toMs(archivedActivity.get(comparison) ?? '')) {
+      archivedActivity.set(comparison, sortTimeIso(member));
+    }
+  }
+
   const persistentProjectKeys = new Set<string>();
   const persistentLastUsedByKey = new Map<string, string>();
   const persistentKnownAgentKindsByKey = new Map<string, Set<string>>();
@@ -632,6 +648,8 @@ export function groupSessions(
     const identity = identityByKey.get(projectKey);
     const sorted = sess.slice().sort(compareSessionsByStatusThenSortTimeDesc);
     let latestIso = persistentLastUsedByKey.get(projectKey) ?? '';
+    const archived = archivedActivity.get(projectKeyComparisonKey(projectKey, localPlatform) ?? projectKey);
+    if (archived && toMs(archived) > toMs(latestIso)) latestIso = archived;
     let latestMs = toMs(latestIso);
     for (const s of sess) {
       const t = sortTimeMs(s);
@@ -681,6 +699,7 @@ export function groupSessions(
       segments,
       sessions: sorted,
       latestActivityAt: latestIso,
+      ...(archived && { archivedActivityAt: archived }),
       isPersistentLocal: (identity?.scope === 'local' && persistentProjectKeys.has(projectKey)) || undefined,
       isPersistentRemote: (identity?.scope === 'remote' && persistentProjectKeys.has(projectKey)) || undefined,
       persistentKnownAgentKinds: persistentProjectKeys.has(projectKey)

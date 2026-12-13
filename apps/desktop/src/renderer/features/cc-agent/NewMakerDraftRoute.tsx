@@ -9681,6 +9681,16 @@ function NewMakerDraftForm({ composerKey: NEW_MAKER_DRAFT_KEY }: { composerKey: 
                   {draftHelp && isDataOwnerGenerationCurrent(draftHelp.owner) && (
                     <SystemCard cardType="help" data={{ commands: draftHelp.commands }} />
                   )}
+                  {effectiveWorkingDir && (
+                    <div className="mb-2 flex min-w-0 items-baseline gap-2 px-2 text-12" title={effectiveWorkingDir}>
+                      <span className="max-w-[40%] shrink-0 truncate font-medium text-[var(--text-primary)]">
+                        {createAgentModeLabel}
+                      </span>
+                      <bdi className="min-w-0 truncate font-mono text-[var(--text-secondary)]" dir="ltr">
+                        {effectiveWorkingDir}
+                      </bdi>
+                    </div>
+                  )}
                   <ChatInput
                     onOpenProjectSettings={
                       effectiveWorkingDir && (projectInfo?.settingsVersion ?? 0) >= 6 ? () => setProjectSettingsMode('edit') : undefined

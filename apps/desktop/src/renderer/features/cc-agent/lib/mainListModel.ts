@@ -149,7 +149,9 @@ export function getMainListEntrySessions(entry: MainListEntry): readonly Session
 
 function entryTimeMs(entry: MainListEntry, sortBy: FilterSortBy = 'recency'): number {
   const sessions = getMainListEntrySessions(entry);
-  let max = 0;
+  let max = entry.kind === 'project' && sortBy === 'recency'
+    ? Date.parse(entry.project.archivedActivityAt ?? '') || 0
+    : 0;
   for (const s of sessions) {
     const ms = sortBy === 'created' ? sessionCreatedMs(s) : sessionActivityMs(s);
     if (ms > max) max = ms;

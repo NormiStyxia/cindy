@@ -1,4 +1,6 @@
 import { useCallback } from 'react';
+import { sessionTaskProjectIconDirectory } from '@cindy/maker-shared/worktree-paths';
+import { makeProjectNewMakerRouteState } from '../lib/newMakerRouteState';
 import { flushSync } from 'react-dom';
 import { sessionRowKey } from '../sidebar/sessionRowKey';
 import { useSidebarNavigate } from '../sidebar/sidebarNavigation';
@@ -136,9 +138,26 @@ export function useSessionLifecycleActions(options?: { includeArchived?: ListSta
       const statusWriteTarget = rowTarget ?? await sessionService.resolveStatusWriteTarget(sessionId);
       const isDeviceLinkSession = statusWriteTarget.kind === 'device-link';
       const deviceId = statusWriteTarget.kind === 'device-link' ? statusWriteTarget.deviceId : undefined;
+      const archivedSession = action === 'archive' && sessionId === activeSessionId
+        ? deviceId
+          ? remoteProjectsStore.getVisibleMergedRemoteSessions().find(
+              row => row.id === sessionId && row.deviceLinkDeviceId === deviceId,
+            )
+          : (sessionsStore.getByFilter('active') ?? []).find(row => row.id === sessionId)
+            ?? sessionsStore.getByFilter('all')?.find(row => row.id === sessionId)
+        : undefined;
       const leaveArchivedSession = () => {
         if (isActiveArchiveRoute(sessionId, activeSessionId, rowTarget)) {
-          navigate('/cc-agent/new', { state: makeGenericNewMakerRouteState('/cc-agent/new'), flushSync: true });
+          const workingDir = archivedSession && sessionTaskProjectIconDirectory(archivedSession);
+          const state = workingDir
+            ? makeProjectNewMakerRouteState({
+                workingDir,
+                deviceId,
+                deviceName: archivedSession?.deviceLinkDeviceName,
+                remoteHostId: archivedSession?.remoteHostId,
+              })
+            : makeGenericNewMakerRouteState('/cc-agent/new');
+          navigate('/cc-agent/new', { state, flushSync: true });
         }
       };
       if (action === 'archive' && deviceId) {

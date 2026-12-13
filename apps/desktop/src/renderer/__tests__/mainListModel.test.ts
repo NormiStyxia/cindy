@@ -10,7 +10,7 @@ beforeEach(() => { feature.enabled = true; });
 
 import { LIVE_TASK_PRIORITY } from '../../shared/liveTaskPriority';
 import type { Session } from '@/lib/ccAgent.types';
-import type { ProjectNode } from '../features/cc-agent/lib/projectGrouping';
+import { groupSessions, type ProjectNode } from '../features/cc-agent/lib/projectGrouping';
 import {
   advanceViewedPriorityHold,
   buildMainListEntries,
@@ -273,6 +273,25 @@ describe('Cindy Make sidebar group', () => {
 });
 
 describe('buildMainListEntries — 混排(recency)', () => {
+  it('keeps the project at its last activity when the newest task leaves the active list', () => {
+    const task = (workingDir: string, hour: string) => {
+      const updatedAt = `2026-08-12T${hour}:00:00Z`;
+      return session({ workingDir, workspaceKind: 'project', updatedAt, userSendAt: updatedAt });
+    };
+    const older = task('/alpha', '08');
+    const other = task('/beta', '09');
+    const newest = task('/alpha', '22');
+    const archived = { ...newest, status: 'archived' as const, archivedAt: '2026-08-12T23:00:00Z' };
+    const { projects } = groupSessions([other, older], { projectAliasMembers: [other, older, archived] });
+    const input = {
+      projects, dialogues: [], groupBy: 'project' as const, groupDialogue: false, manualProjectOrder: [],
+    };
+    expect(projects.flatMap(p => p.sessions)).toEqual([older, other]);
+    expect(projects[0].latestActivityAt).toBe(newest.updatedAt);
+    expect(labels(buildMainListEntries({ ...input, sortBy: 'recency' }))).toEqual(['p:alpha', 'p:beta']);
+    expect(labels(buildMainListEntries({ ...input, sortBy: 'created' }))).toEqual(['p:beta', 'p:alpha']);
+  });
+
   it('interleaves project rows and stray dialogues by latest activity', () => {
     const projNew = project('alpha', [session({ updatedAt: '2026-08-12T10:00:00Z' })]);
     const projOld = project('beta', [session({ updatedAt: '2026-08-10T10:00:00Z' })]);

@@ -292,6 +292,29 @@ describe('explicit remote archive in the all-tasks view', () => {
   });
 });
 
+describe('archive workspace continuation', () => {
+  it.each([null, 'device-a'])('captures the active project before removing its session on %s', async deviceId => {
+    window.history.replaceState(null, '', '#/cc-agent/task' + (deviceId ? '?device=' + deviceId : ''));
+    const local = { id: 'task', workspaceKind: 'project', workingDir: '/local' };
+    mocks.getByFilter.mockReturnValue([local]);
+    mocks.getVisibleMergedRemoteSessions.mockReturnValue([
+      { ...local, deviceLinkDeviceId: 'device-b', workingDir: '/other' },
+      { ...local, deviceLinkDeviceId: 'device-a', workingDir: '/remote' },
+    ]);
+    const { result } = renderHook(() => useSessionLifecycleActions());
+    await act(async () => {
+      await result.current.runSessionAction('task', 'archive', {
+        activeSessionId: 'task',
+        statusWriteTarget: deviceId ? { kind: 'device-link', deviceId } : { kind: 'local' },
+      });
+    });
+    expect(mocks.navigate.mock.calls[0]?.[1].state).toMatchObject({
+      workspacePrompt: 'project',
+      workspaceTargetRequest: { deviceId, workingDir: deviceId ? '/remote' : '/local' },
+    });
+  });
+});
+
 describe('explicit local archive in the all-tasks view', () => {
   it.each([
     { route: 'session-1', remoteDevice: undefined, leaves: true },
